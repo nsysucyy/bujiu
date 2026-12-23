@@ -22,6 +22,7 @@
 ## 不能放掉的規則
 
 - 寫入一定比對 `Origin`：其他 `*.onlte.com` 的請求也會帶 SSO cookie。
+- 寫入要帶 `user`（這一頁是誰開的），跟現在登入的人不同就退 409：公用電腦換人登入後，舊頁面不能把帳記進別人的帳本。
 - 使用者打的字一律用文字節點放進畫面（`dom.js` 的 `h`），不碰 `innerHTML`。CSP 不准 inline script／style，不要加 `unsafe-inline`。
 - 網站上沒有看別人帳的功能，管理員也一樣。不要加。
 - 固定扣款不算進「一次平均」，不然一筆手機分期就會讓比較失真。
@@ -37,6 +38,7 @@ python3 test/test_serve.py
 python3 test/test_backup.py
 python3 test/test_font.py     # 需要 fonttools、brotli
 node test/ui.js               # 需要 playwright，約 10 秒
+python3 tools/preview.py /tmp/bujiu-preview   # 做一份沒有登入的純靜態試玩版
 ```
 
 ## 上線

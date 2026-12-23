@@ -9,7 +9,8 @@ import {go} from './go.js?v={v}';
 import {fixed} from './fixed.js?v={v}';
 import {settings, look} from './settings.js?v={v}';
 
-const $ = id => document.getElementById(id), login = 'https://sso.onlte.com/?redirect=' + encodeURIComponent('https://bujiu.onlte.com/');
+// <html data-demo>：放在別處給人試玩的版本（tools/preview.py），沒有登入
+const $ = id => document.getElementById(id), login = document.documentElement.dataset.demo == null && 'https://sso.onlte.com/?redirect=' + encodeURIComponent('https://bujiu.onlte.com/');
 const PAGES = {'': ['帳本', 'book', book], vs: ['比一比', 'vs', vs], go: ['想去', 'go', go], fixed: ['固定', 'fixed', fixed], set: ['設定', 'set', () => settings(login)]}, views = {};
 const page = () => { const p = location.hash.replace(/^#\/?/, ''); return PAGES[p] ? p : ''; };
 let now = null, soon = false; // soon：帳本還沒載入好就按了 ＋，載入好再打開
@@ -21,7 +22,7 @@ function chrome() {
   swap($('nav'), link(''), link('vs'), h('button', {type: 'button', class: 'plus', 'data-k': 'add', 'aria-label': '記一筆', onclick: plus}, h('i', {style: {'clip-path': cut(14, .8, 5, .08)}}), icon('plus')), link('go'), link('fixed'));
   $('gear').replaceChildren(icon('set')); p === 'set' ? $('gear').setAttribute('aria-current', 'page') : $('gear').removeAttribute('aria-current');
   const t = S.trouble, w = S.waiting ? `，${S.waiting} 筆先存在這支手機上` : '';
-  swap($('bar'), S.mode === 'demo' ? h('p', {}, h('span', {}, '示範資料，隨便按，不會存。'), h('a', {href: login}, '登入記自己的'))
+  swap($('bar'), S.mode === 'demo' ? h('p', {}, h('span', {}, login ? '示範資料，隨便按，不會存。' : '試玩版。帳是編的，隨便按，不會存。'), login && h('a', {href: login}, '登入記自己的'))
     : t === 'offline' ? h('p', {class: 'warn'}, icon('cloud'), h('span', {}, `現在連不上${w}，連上會自動送出。`), h('button', {type: 'button', onclick: retry}, '再試一次'))
     : t === 'login' ? h('p', {class: 'warn'}, icon('alert'), h('span', {}, `登入過期了${w}。`), h('a', {href: login}, '重新登入')) : null);
 }

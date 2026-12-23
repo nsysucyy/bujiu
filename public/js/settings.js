@@ -26,10 +26,10 @@ export function settings(login) {
   function draw() {
     const user = S.mode === 'user', n = C.live(S.entries).length;
     swap(box,
-      h('section', {}, h('h3', {}, '帳號'), user ? h('p', {}, `用 ${S.name} 登入。網站上只有你自己看得到這些帳。`) : h('p', {}, '現在是示範資料，不會存起來。登入後才會開始記你自己的帳。'), user ? h('a', {class: 'btn', href: 'https://sso.onlte.com/'}, '管理帳號或登出') : h('a', {class: 'btn main', href: login}, icon('login'), '用 onlte 帳號登入')),
+      h('section', {}, h('h3', {}, '帳號'), user ? h('p', {}, `用 ${S.name} 登入。網站上只有你自己看得到這些帳。`) : h('p', {}, login ? '現在是示範資料，不會存起來。登入後才會開始記你自己的帳。' : '這是試玩版，帳是編的，不會存起來。'), user ? h('a', {class: 'btn', href: 'https://sso.onlte.com/'}, '管理帳號或登出') : login && h('a', {class: 'btn main', href: login}, icon('login'), '用 onlte 帳號登入')),
       h('section', {}, h('h3', {}, '外觀'), pick('外觀', [['', '跟手機一樣'], ['light', '白天'], ['dark', '晚上']], look(), v => look(v))),
       h('section', {}, h('div', {class: 'group'}, h('h3', {}, '類別'), h('button', {type: 'button', class: 'text', onclick: () => openCat()}, icon('plus'), '加一個')), h('div', {class: 'catlist'}, cats(true).map(c => h('button', {type: 'button', class: c.hide ? 'off' : '', 'data-k': 'c' + c.id, onclick: () => openCat(c)}, icon(c.icon), h('span', {}, c.name), c.hide && icon('hide', 'tiny'))))),
-      h('section', {}, h('h3', {}, '我的資料'), h('p', {class: 'dim'}, `目前有 ${n} 筆。`), h('div', {class: 'row'}, h('button', {type: 'button', class: 'btn', disabled: !n, onclick: exportCSV}, icon('save'), '匯出 CSV'), user && h('button', {type: 'button', class: 'btn danger', onclick: () => ask('全部刪除？', `${n} 筆帳、固定支出、想去的地方都會刪掉，救不回來。要留底的話，先匯出 CSV。`, '全部刪除', async () => { try { await clear(); toast('全部刪掉了'); } catch { toast('沒刪成功，等一下再試一次'); } })}, icon('trash'), '全部刪除'))));
+      h('section', {}, h('h3', {}, '我的資料'), h('p', {class: 'dim'}, `目前有 ${n} 筆。`), h('div', {class: 'row'}, login && h('button', {type: 'button', class: 'btn', disabled: !n, onclick: exportCSV}, icon('save'), '匯出 CSV'), user && h('button', {type: 'button', class: 'btn danger', onclick: () => ask('全部刪除？', `${n} 筆帳、固定支出、想去的地方都會刪掉，救不回來。要留底的話，先匯出 CSV。`, '全部刪除', async () => { try { await clear(); toast('全部刪掉了'); } catch { toast('沒刪成功，等一下再試一次'); } })}, icon('trash'), '全部刪除'))));
   }
   return {el: h('div', {class: 'view settings'}, h('h2', {class: 'pop'}, '設定'), box), draw};
 }
