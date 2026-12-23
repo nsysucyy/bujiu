@@ -60,6 +60,10 @@ systemctl start bujiu
 
 使用者按「全部刪除」後，14 天內的備份裡還會有，之後輪替掉。
 
+## 已知限制
+
+用 SSO 的帳號名稱認人（`sso-me` 沒有給不會重複的編號）。帳號刪掉後如果有別人用同一個名稱重新註冊，會看到前一個人的帳。刪帳號時要一起清掉：`sqlite3` 裡 `DELETE FROM items WHERE user='<帳號>'`，或在 SSO 保留刪除過的名稱。
+
 ## 授權
 
 圖示 [Lucide](https://lucide.dev)（ISC，`licenses/lucide.txt`）。標題字型 Mochiy Pop One（OFL，`public/fonts/OFL.txt`）。
