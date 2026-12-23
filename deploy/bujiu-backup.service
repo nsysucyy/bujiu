@@ -1,0 +1,14 @@
+[Unit]
+Description=bujiu.onlte.com 帳本每日備份
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /opt/bujiu/backup.py /var/lib/private/bujiu/bujiu.sqlite /root/bujiu-backup
+Environment=PYTHONDONTWRITEBYTECODE=1
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/root/bujiu-backup /var/lib/private/bujiu
+PrivateTmp=yes
+PrivateNetwork=yes
+MemoryMax=256M
