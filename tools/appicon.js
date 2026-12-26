@@ -1,4 +1,4 @@
-// node tools/appicon.js <MochiyPopOne-Regular.ttf>：畫主畫面圖示（public/icon-180.png、icon-512.png）。小圖示 public/icon.svg 是手寫的，不用這支。
+// node tools/appicon.js <MochiyPopOne-Regular.ttf>：畫主畫面圖示（public/icon-180.png、icon-512.png）。分頁小圖示 public/icon.svg 用 on4g-site 的 tools/favicons.js 產生，不用這支。
 const {chromium} = require('playwright'), fs = require('node:fs'), path = require('node:path');
 const font = fs.readFileSync(process.argv[2]).toString('base64');
 const html = `<style>@font-face{font-family:Pop;src:url(data:font/ttf;base64,${font})}*{margin:0}body{width:512px;height:512px;background:#14171c}svg{display:block}text{font:246px Pop;fill:#14171c}</style>
