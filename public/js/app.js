@@ -40,4 +40,6 @@ function render() {
 }
 
 watch(render); onProblem(m => toast(m)); addEventListener('hashchange', render);
+if (location.search === '?down') history.replaceState(null, '', '/' + location.hash); // 停機頁恢復後（看 sw.js）
 render(); boot();
+if (login) navigator.serviceWorker?.register('/sw.js?v={v}').catch(() => {}); // 沒網路也打得開

@@ -142,6 +142,10 @@ class T(unittest.TestCase):
         put("bea", op("entry", "bbbbbbbb", ENTRY)); self.assertEqual(call("POST", "/api/wipe", "bea", {"user": "abe", "sure": "全部刪除"})[0], 409)
         self.assertEqual([e["id"] for e in data("bea")["entry"]], ["bbbbbbbb"])
 
+    def test_offline_files(self):
+        s, b, h = call("GET", "/sw.js"); t = b.decode(); self.assertEqual(s, 200); self.assertNotIn("{files}", t)
+        files = json.loads(t.split("FILES = ")[1].split(";")[0]); self.assertGreater(len(files), 15); self.assertFalse([f for f in files if "/api/" in f or call("GET", f)[0] != 200])
+
     def test_static(self):
         s, b, h = call("GET", "/"); page = b.decode()
         self.assertNotIn("{v}", page); self.assertIn("frame-ancestors 'none'", h["Content-Security-Policy"]); self.assertNotIn("unsafe-inline", h["Content-Security-Policy"]); self.assertEqual(h["Cache-Control"], "no-cache")

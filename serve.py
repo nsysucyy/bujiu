@@ -174,6 +174,8 @@ def load_static():
     raw = {"/" + p.relative_to(PUBLIC).as_posix(): p.read_bytes() for p in PUBLIC.rglob("*") if p.is_file()}
     ver = hashlib.sha256(b"".join(k.encode() + raw[k] for k in sorted(raw))).hexdigest()[:10].encode()
     out = {}
+    files = json.dumps([f"{k}?v={ver.decode()}" for k in sorted(raw) if k.startswith(("/js/", "/css/", "/icon", "/app.")) or k.endswith(".woff2")]).encode()  # 沒網路時要用到的
+    raw["/sw.js"] = raw["/sw.js"].replace(b"= {files}", b"= " + files)
     for k, b in raw.items():  # {v} 換成內容雜湊：Cloudflare 會快取靜態檔，每次改版網址都要變
         if Path(k).suffix in (".html", ".js", ".css", ".webmanifest"): b = b.replace(b"{v}", ver)
         out[k] = (b, gzip.compress(b, 9, mtime=0) if len(b) > 800 and not k.endswith((".woff2", ".png")) else None)

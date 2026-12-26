@@ -71,6 +71,33 @@ t('使用者打的字不會變成程式', async p => {
   await rec(p, 10, '不揪', {note: '<img src=x onerror=alert(1)>'}); await sees(p, '.item', '<img src=x onerror=alert(1)>'); assert.equal(await p.locator('main img').count(), 0);
 });
 
+const ready = async p => { await p.evaluate(async () => { const r = await navigator.serviceWorker.ready; if (r.active.state !== 'activated') await new Promise(f => r.active.addEventListener('statechange', f)); }); await p.waitForFunction(async () => !!(await (await caches.open('bujiu-copy')).match('/copy'))); await p.waitForTimeout(350); };
+const lost = /ERR_INTERNET_DISCONNECTED|ERR_FAILED|Failed to fetch/;
+t('沒網路：關掉再打開還看得到帳、照樣記，連上自動送出', async (p, c, other) => {
+  const q = await other();
+  await rec(p, 95, '好爽喔', {note: '有網路'}); await saved(p); await ready(p); await c.setOffline(true); await p.goto('about:blank'); await p.goto(URL_ + '/#/add'); await p.waitForSelector('dialog'); await rec(p, 60, '好爽喔', {note: '沒網路', open: false});
+  await sees(p, '.item', '有網路'); await sees(p, '#bar', '1 筆先存在這支手機上'); await p.reload(); await sees(p, '.item', '沒網路'); await sees(p, '.item', '有網路'); await sees(p, '#bar', '1 筆先存');
+  await sync(q, [E('zzzzzzzz', 'solo', 30, '2026-12-22', {note: '別台記的'})]); await c.setOffline(false); await p.waitForFunction(() => !document.querySelector('#bar').innerText.trim(), null, {timeout: 9000}); assert.equal((await data(p)).entry.length, 3); await sees(p, '.item', '別台記的');
+}, {sw: true, noise: lost});
+t('沒網路：固定收支只先顯示，不會蓋掉別台改過的', async (p, c, other) => {
+  const q = await other();
+  await sync(p, [{t: 'rec', id: 'rrrrrrrr', d: {kind: 'solo', name: '月租', amount: 399, cat: 'net', every: 1, start: '2027-01-03', nth: 1, total: 0, stop: ''}}]); await p.reload(); await p.waitForSelector('#main .view'); await ready(p); await p.clock.setFixedTime('2027-01-04T12:00:00+08:00');
+  await c.setOffline(true); await p.reload(); await sees(p, '.item', '月租'); assert.equal(await p.evaluate(() => Object.keys(localStorage).some(k => k.startsWith('bujiu-wait'))), false);
+  await sync(q, [{t: 'rec', id: 'rrrrrrrr', d: null}]); await c.setOffline(false); await p.waitForFunction(() => !document.querySelector('.item') && !document.querySelector('#bar').innerText.trim(), null, {timeout: 9000}); assert.equal((await data(p)).entry.length, 0);
+}, {sw: true, noise: lost});
+t('裝了離線功能，停機頁還是會出現，恢復後照常', async (p, c) => {
+  await ready(p); const seen = []; await c.route(u => u.pathname === '/', r => { seen.push(!!r.request().serviceWorker()); return r.fulfill({status: 503, contentType: 'text/html; charset=utf-8', body: '<title>停機</title><main id=main></main>'}); });
+  await p.reload(); assert.equal(await p.title(), '停機'); assert.equal(seen.at(-1), false, '最後要由瀏覽器自己開'); await c.unrouteAll(); await p.reload(); await sees(p, '.tag', '不揪'); assert.equal(new URL(p.url()).search, '');
+}, {sw: true, noise: /503/});
+t('登出後副本會刪掉；換成別人登入看不到', async (p, c) => {
+  await rec(p, 95, '好爽喔', {note: '我的帳'}); await saved(p); await ready(p); await c.clearCookies(); await p.reload(); await sees(p, '#bar', '示範資料'); await p.waitForFunction(async () => !(await caches.has('bujiu-copy')));
+  await c.setOffline(true); await p.reload(); await sees(p, '#main', '暫時連不上');
+}, {sw: true, noise: lost});
+t('電腦預設不留帳本，要自己打開', async (p, c) => {
+  await p.click('[data-k=add]'); await p.waitForTimeout(80); await p.keyboard.type('95'); await p.fill('.sheet .note', '電腦記的'); await p.click('.kind.solo'); await saved(p); await p.evaluate(() => navigator.serviceWorker.ready); await p.waitForTimeout(400); assert.equal(await p.evaluate(() => caches.has('bujiu-copy')), false);
+  await go(p, 'set'); await p.check('[data-k=offline]'); await ready(p); await c.setOffline(true); await p.reload(); await go(p, ''); await sees(p, '.item', '電腦記的'); await go(p, 'set'); await p.uncheck('[data-k=offline]'); await p.waitForFunction(async () => !(await caches.has('bujiu-copy')));
+}, {on: DESK, sw: true, noise: lost});
+
 // ---- 固定 ----
 t('分期付款：從之前的期數開始，補記、算還欠多少', async p => {
   await go(p, 'fixed'); await p.click('[data-k=newinst]'); await p.fill('.sheet [placeholder*=機車]', '手機'); await p.fill('.sheet [placeholder="0"]', '1290'); await p.fill('.sheet [aria-label=這次是第幾期]', '5'); await p.fill('.sheet input[type=date]', '2026-10-08');
@@ -199,7 +226,7 @@ t('電腦：直接打字、Enter 存檔、Esc 關掉', async p => {
   const b = await chromium.launch({env: {...process.env, LC_ALL: 'C.UTF-8'}}), todo = list.filter(x => x.name.includes(only)).map((x, i) => ({...x, id: x.user ?? 'test' + i})), bad = []; let done = 0;
   const run = async x => {
     const noise = [], open = async () => {
-      const c = await b.newContext({...(x.on || PHONE), deviceScaleFactor: 1, locale: 'zh-TW', timezoneId: 'Asia/Taipei', acceptDownloads: true}); if (x.id) await c.addCookies([{name: 'on4g_sso', value: 'u-' + x.id, url: URL_}]);
+      const c = await b.newContext({...(x.on || PHONE), deviceScaleFactor: 1, locale: 'zh-TW', timezoneId: 'Asia/Taipei', acceptDownloads: true, serviceWorkers: x.sw ? 'allow' : 'block'}); if (x.id) await c.addCookies([{name: 'on4g_sso', value: 'u-' + x.id, url: URL_}]);
       const p = await c.newPage(); p.setDefaultTimeout(4000); p.who = x.id; await p.clock.setFixedTime(NOW); p.on('pageerror', e => noise.push('頁面錯誤 ' + e.message)); p.on('console', m => m.type() === 'error' && !x.noise?.test(m.text()) && noise.push('console ' + m.text()));
       await p.goto(URL_); await p.waitForSelector('#main .view'); return [p, c];
     };

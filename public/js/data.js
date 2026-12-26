@@ -32,53 +32,81 @@ export function commit(ops) {
 export const setting = o => commit([{t: 'set', id: 'me', d: {...S.set, ...o}}]);
 
 /** 到期的固定支出自動記進來 */
-function catchUp() { const l = C.due(S.recs, S.entries, today()); if (l.length) commit(l.map(e => put('entry', e))); }
+function catchUp() {
+  const ops = C.due(S.recs, S.entries, today()).map(e => put('entry', e)); if (!ops.length) return;
+  stale ? apply(ops) : commit(ops); // 手機裡的副本可能是舊的（別台已經停用或改過），只先顯示，連上重讀之後才真的記
+}
+
+// ---- 沒網路時用的副本 ----
+// 放在這台裝置的 Cache Storage。電腦可能是公用的，預設只有手機和平板會留；登出後再打開網站就刪掉。
+const COPY = 'bujiu-copy'; let stale = false, saving = 0; // stale：畫面上是副本，還沒跟伺服器對過
+export const offline = {
+  on() { let v = null; try { v = localStorage.getItem('bujiu-offline'); } catch {} return !!globalThis.caches && (v == null ? matchMedia('(pointer: coarse) and (hover: none)').matches : v === '1'); },
+  set(v) { try { localStorage.setItem('bujiu-offline', v ? '1' : '0'); } catch {} v ? keepCopy() : forget(); }};
+async function forget() { clearTimeout(saving); saving = 0; try { await caches.delete(COPY); } catch {} }
+function keepCopy() {
+  if (S.mode !== 'user' || !S.ready || saving || !offline.on()) return;
+  saving = setTimeout(async () => {
+    saving = 0;
+    try { const {user, name, entries, recs, places, cats, set} = S, c = await caches.open(COPY); await c.put('/copy', new Response(JSON.stringify({user, name, entries, recs, places, cats, set}))); if (!offline.on()) await forget(); } catch {}
+  }, 200);
+}
+async function readCopy() { try { return offline.on() ? await (await (await caches.open(COPY)).match('/copy'))?.json() : null; } catch { return null; } }
+function openCopy(c) {
+  if (!c || (S.user && S.user !== c.user)) return false;
+  Object.assign(S, c, {set: {...SET, ...c.set}}); openBox(); apply(box); stale = true; S.mode = 'user'; S.trouble = 'offline'; catchUp(); again();
+  return true;
+}
+subs.add(keepCopy);
 
 // ---- 待送 ----
 let box = [], busy = false, timer = 0, wait = 2000, many = 400, refused = false, rev = 0; // rev：讀資料的途中有新改動就重讀，才不會拿舊的蓋掉
 const key = () => 'bujiu-wait:' + S.user;
+function openBox() { try { box = JSON.parse(localStorage.getItem(key())) || []; } catch { box = []; } S.waiting = box.length; }
+function again() { clearTimeout(timer); timer = setTimeout(retry, wait); wait = Math.min(wait * 2, 60000); }
 function keep() { S.waiting = box.length; try { box.length ? localStorage.setItem(key(), JSON.stringify(box)) : localStorage.removeItem(key()); } catch {} }
 function queue(ops) { for (const o of ops) { box = box.filter(b => b.t !== o.t || b.id !== o.id); box.push(o); } keep(); flush(); }
 
 export async function flush() {
   clearTimeout(timer); if (busy || !box.length || S.mode !== 'user') return;
-  busy = true; const sent = box.slice(0, many); let again = false;
+  busy = true; const sent = box.slice(0, many); let more = false;
   try {
-    const r = await fetch('/api/sync', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({user: S.user, ops: sent})});
-    if (r.ok) { box = box.filter(o => !sent.includes(o)); rev++; wait = 2000; S.trouble = ''; many = refused ? many : 400; again = box.length > 0; }
+    const r = await fetch('/api/sync', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({user: S.user, ops: sent}), signal: AbortSignal.timeout(30000)});
+    if (r.ok) { box = box.filter(o => !sent.includes(o)); rev++; wait = 2000; S.trouble = ''; many = refused ? many : 400; more = box.length > 0; }
     else if (r.status === 401) S.trouble = 'login';
     else if (r.status === 409) return location.reload(); // 同一台電腦換人登入了；沒送出的還留在原本那個人名下
     else if (r.status === 400 || r.status === 413) { // 內容有問題：一筆一筆送，找出是哪一筆，其他的照樣存
-      if (sent.length > 1) { many = 1; again = true; }
-      else { box = box.filter(o => o !== sent[0]); refused = true; say((await r.json().catch(() => ({}))).error || '有一筆沒存成功'); again = box.length > 0; }
+      if (sent.length > 1) { many = 1; more = true; }
+      else { box = box.filter(o => o !== sent[0]); refused = true; say((await r.json().catch(() => ({}))).error || '有一筆沒存成功'); more = box.length > 0; }
     } else throw Error(r.status);
-  } catch { S.trouble = 'offline'; timer = setTimeout(flush, wait); wait = Math.min(wait * 2, 60000); }
-  busy = false; keep(); tell(); if (again) return flush();
+  } catch { S.trouble = 'offline'; again(); }
+  busy = false; keep(); tell(); if (more) return flush();
   if (refused && !box.length) { refused = false; many = 400; load().catch(() => {}); } // 被退的那筆還在畫面上，重讀一次
+  else if (stale && !box.length && !S.trouble) reload();
 }
 
 let loaded = 0;
 export async function load(tries = 3) {
-  const at = rev, r = await fetch('/api/data'); if (r.status === 401) { S.trouble = 'login'; return tell(); } if (!r.ok) throw Error(r.status);
+  const at = rev, r = await fetch('/api/data', {signal: AbortSignal.timeout(20000)}); if (r.status === 401) { S.trouble = 'login'; return tell(); } if (!r.ok) throw Error(r.status);
   const {user, items} = await r.json(); if (user !== S.user) return location.reload(); if (at !== rev && tries) return load(tries - 1);
   for (const [t, k] of Object.entries(BOX)) S[k] = items[t];
-  S.set = {...SET, ...items.set[0]}; delete S.set.id; loaded = Date.now(); if (S.trouble !== 'login' || !box.length) S.trouble = '';
+  S.set = {...SET, ...items.set[0]}; delete S.set.id; loaded = Date.now(); stale = false; if (S.trouble !== 'login' || !box.length) S.trouble = '';
   apply(box); S.ready = true; catchUp(); tell(); flush();
 }
 
-const reload = () => load().catch(() => { S.trouble = 'offline'; tell(); });
+const reload = () => load().catch(() => { S.trouble = 'offline'; if (stale) again(); tell(); });
 /** 再試一次：有待送的就送，沒有就重讀 */
 export const retry = () => box.length ? flush() : S.mode === 'user' && reload();
 
 export async function boot() {
+  let copy = null;
   try {
     if (document.documentElement.dataset.demo != null) throw 'demo';
-    const r = await fetch('/api/me'); if (!r.ok) throw Error(r.status);
-    const me = await r.json(); if (!me.user) throw 'demo';
-    S.user = me.user; S.name = me.name; try { box = JSON.parse(localStorage.getItem(key())) || []; } catch { box = []; }
-    S.waiting = box.length; S.mode = 'user'; await load(); // 先設 mode，load 補記的固定支出才會送到伺服器
+    copy = await readCopy(); const r = await fetch('/api/me', {signal: AbortSignal.timeout(copy ? 4000 : 20000)}); if (!r.ok) throw Error(r.status);
+    const me = await r.json(); if (!me.user) { forget(); throw 'demo'; }
+    S.user = me.user; S.name = me.name; openBox(); S.mode = 'user'; await load(); // 先設 mode，load 補記的固定支出才會送到伺服器
   } catch (e) {
-    if (e === 'demo') { Object.assign(S, demo(today()), {mode: 'demo'}); catchUp(); } else S.mode = 'down';
+    if (e === 'demo') { Object.assign(S, demo(today()), {mode: 'demo'}); catchUp(); } else if (!openCopy(copy)) S.mode = 'down';
   }
   S.ready = true; tell();
 }
