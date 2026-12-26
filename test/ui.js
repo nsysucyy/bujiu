@@ -71,7 +71,10 @@ t('使用者打的字不會變成程式', async p => {
   await rec(p, 10, '不揪', {note: '<img src=x onerror=alert(1)>'}); await sees(p, '.item', '<img src=x onerror=alert(1)>'); assert.equal(await p.locator('main img').count(), 0);
 });
 
-const ready = async p => { await p.evaluate(async () => { const r = await navigator.serviceWorker.ready; if (r.active.state !== 'activated') await new Promise(f => r.active.addEventListener('statechange', f)); }); await p.waitForFunction(async () => !!(await (await caches.open('bujiu-copy')).match('/copy'))); await p.waitForTimeout(350); };
+// 等帳本副本真的存好（waitForFunction 不會等非同步函式的結果，所以自己問）
+const kept = async p => { for (let i = 0; i < 40; i++) { if (await p.evaluate(async () => !!(await (await caches.open('bujiu-copy')).match('/copy')))) return; await p.waitForTimeout(100); } throw Error('帳本副本沒有存下來'); };
+const gone = async p => { for (let i = 0; i < 40; i++) { if (!(await p.evaluate(() => caches.has('bujiu-copy')))) return; await p.waitForTimeout(100); } throw Error('帳本副本還在'); };
+const ready = async p => { await p.evaluate(async () => { const r = await navigator.serviceWorker.ready; if (r.active.state !== 'activated') await new Promise(f => r.active.addEventListener('statechange', f)); }); await kept(p); await p.waitForTimeout(350); };
 const lost = /ERR_INTERNET_DISCONNECTED|ERR_FAILED|Failed to fetch/;
 t('沒網路：關掉再打開還看得到帳、照樣記，連上自動送出', async (p, c, other) => {
   const q = await other();
@@ -90,12 +93,12 @@ t('裝了離線功能，停機頁還是會出現，恢復後照常', async (p, c
   await p.reload(); assert.equal(await p.title(), '停機'); assert.equal(seen.at(-1), false, '最後要由瀏覽器自己開'); await c.unrouteAll(); await p.reload(); await sees(p, '.tag', '不揪'); assert.equal(new URL(p.url()).search, '');
 }, {sw: true, noise: /503/});
 t('登出後副本會刪掉；換成別人登入看不到', async (p, c) => {
-  await rec(p, 95, '好爽喔', {note: '我的帳'}); await saved(p); await ready(p); await c.clearCookies(); await p.reload(); await sees(p, '#bar', '示範資料'); await p.waitForFunction(async () => !(await caches.has('bujiu-copy')));
+  await rec(p, 95, '好爽喔', {note: '我的帳'}); await saved(p); await ready(p); await c.clearCookies(); await p.reload(); await sees(p, '#bar', '示範資料'); await gone(p);
   await c.setOffline(true); await p.reload(); await sees(p, '#main', '暫時連不上');
 }, {sw: true, noise: lost});
 t('電腦預設不留帳本，要自己打開', async (p, c) => {
   await p.click('[data-k=add]'); await p.waitForTimeout(80); await p.keyboard.type('95'); await p.fill('.sheet .note', '電腦記的'); await p.click('.kind.solo'); await saved(p); await p.evaluate(() => navigator.serviceWorker.ready); await p.waitForTimeout(400); assert.equal(await p.evaluate(() => caches.has('bujiu-copy')), false);
-  await go(p, 'set'); await p.check('[data-k=offline]'); await ready(p); await c.setOffline(true); await p.reload(); await go(p, ''); await sees(p, '.item', '電腦記的'); await go(p, 'set'); await p.uncheck('[data-k=offline]'); await p.waitForFunction(async () => !(await caches.has('bujiu-copy')));
+  await go(p, 'set'); await p.check('[data-k=offline]'); await ready(p); await c.setOffline(true); await p.reload(); await go(p, ''); await sees(p, '.item', '電腦記的'); await go(p, 'set'); await p.uncheck('[data-k=offline]'); await gone(p);
 }, {on: DESK, sw: true, noise: lost});
 
 // ---- 固定 ----
@@ -174,7 +177,8 @@ t('登入過期：帳留著，重新登入後補送', async p => {
   await p.unroute('**/api/sync'); await p.reload(); await saved(p); await sees(p, '.item', '飲食'); assert.equal((await data(p)).entry.length, 1); assert.equal((await text(p, '#bar')).trim(), '');
 }, {noise: /401/});
 t('有一筆伺服器不收：只退那一筆，其他照存', async (p, c) => {
-  await c.setOffline(true); await rec(p, 95, '好爽喔'); await rec(p, 60, '好爽喔'); await p.goto('about:blank');
+  // 假斷線在離開頁面那一刻會漏，兩筆會先存成功；所以直接關掉 fetch
+  await c.setOffline(true); await p.evaluate(() => { window.fetch = () => Promise.reject(Error('斷線')); }); await rec(p, 95, '好爽喔'); await rec(p, 60, '好爽喔'); await p.goto('about:blank');
   await p.addInitScript(() => { if (sessionStorage.once) return; sessionStorage.once = 1; const k = Object.keys(localStorage).find(k => k.startsWith('bujiu-wait')), l = JSON.parse(localStorage[k]); l[0].d.amount = -1; localStorage[k] = JSON.stringify(l); });
   await c.setOffline(false); await p.goto(URL_); await sees(p, '#toast', '有一筆的內容不對'); await p.waitForFunction(() => document.querySelectorAll('.item').length === 1); assert.deepEqual((await data(p)).entry.map(e => e.amount), [60]);
 }, {noise: /ERR_INTERNET_DISCONNECTED|400/});
@@ -195,7 +199,12 @@ t('還在載入就按 ＋：載入好自動打開，照樣存得到', async p =>
   await p.goto('about:blank'); await p.goto(URL_ + '/#/add'); await p.waitForSelector('dialog.entry'); assert.equal(await p.evaluate(() => location.hash), '#/');
 });
 t('伺服器掛了：說清楚，不會把示範資料當成你的帳', async p => {
-  await p.route('**/api/me', r => r.fulfill({status: 503, json: {error: 'x'}})); await p.reload(); await sees(p, '#main', '暫時連不上'); assert.equal(await p.locator('.tag').count(), 0);
+  const copy = on => p.evaluate(v => localStorage.setItem('bujiu-offline', v), on ? '1' : '0'), down = () => p.route('**/api/**', r => r.fulfill({status: 503, json: {error: 'x'}}));
+  // 沒留副本（電腦預設）：直接說連不上
+  await rec(p, 95, '好爽喔', {note: '我的便當'}); await saved(p); await copy(false); await p.waitForTimeout(300); await p.evaluate(() => caches.delete('bujiu-copy')); await down(); await p.reload(); await sees(p, '#main', '暫時連不上'); assert.equal(await p.locator('.tag').count(), 0);
+  // 有留副本（手機預設）：看到自己的帳，並說現在連不上
+  await p.unroute('**/api/**'); await copy(true); await p.reload(); await sees(p, '.item', '我的便當'); await kept(p);
+  await down(); await p.reload(); await sees(p, '#bar', '現在連不上'); await sees(p, '.item', '我的便當'); assert.equal(await p.locator('.item').count(), 1);
 }, {noise: /503/});
 t('示範模式：可以玩，不會送出任何東西', async p => {
   const sent = []; p.on('request', r => r.method() !== 'GET' && sent.push(r.url())); await sees(p, '#bar', '示範資料'); await sees(p, '.month', '還能被揪'); const n = +(await tag(p, 'out')).replace(',', ''); assert.ok(n > 100, '示範的不揪要百元起跳'); await rec(p, 95, '好爽喔', {note: '試一筆'}); await sees(p, '.item', '試一筆');
