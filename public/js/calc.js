@@ -10,6 +10,8 @@ const sum = (l, f = x => x) => l.reduce((s, x) => s + f(x), 0);
 export const addDays = (d, n) => str(utc(d) + n * 864e5);
 export const daysBetween = (a, b) => Math.round((utc(b) - utc(a)) / 864e5);
 export const monthOf = d => d.slice(0, 7);
+/** 這一天在哪一週：星期一到星期日 */
+export function weekOf(d) { const from = addDays(d, -((new Date(utc(d)).getUTCDay() + 6) % 7)); return [from, addDays(from, 6)]; }
 export const monthEnd = m => str(Date.UTC(+m.slice(0, 4), +m.slice(5, 7), 0));
 export function addMonths(d, n) { // 31 號遇到小月就用月底
   const m = str(Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1 + n, 1)).slice(0, 7), last = monthEnd(m);
@@ -84,24 +86,30 @@ export function months(es, today, n) {
 
 // ---- 固定支出與固定收入 ----
 
+/** 第 k 次的日期。unit 是 'w' 就是每 every 週，沒寫是每 every 個月 */
+const weekly = r => r.unit === 'w', nthDate = (r, k) => weekly(r) ? addDays(r.start, k * r.every * 7) : addMonths(r.start, k * r.every);
+
 /** 這個固定項目在 from～to 之間會扣款的日期 */
 export function occurrences(r, from, to) {
   const l = [];
   for (let k = 0; k < 2400; k++) {
-    const d = addMonths(r.start, k * r.every);
+    const d = nthDate(r, k);
     if (d > to || (r.total && r.nth + k > r.total) || (r.stop && d > r.stop)) break;
     if (d >= from) l.push(d);
   }
   return l;
 }
-export const active = (r, today) => occurrences(r, addDays(today, 1), addMonths(today, r.every + 1)).length > 0 || (r.start > today && !r.stop);
-export const perMonth = r => Math.round(r.amount / r.every);
+/** 今天之後的下一次，沒有就是空字串 */
+export const upcoming = (r, today) => occurrences(r, addDays(today, 1), weekly(r) ? addDays(today, r.every * 7) : addMonths(today, r.every + 1))[0] || (r.start > today && !r.stop ? r.start : '');
+export const active = (r, today) => !!upcoming(r, today);
+/** 換算成一個月：一年 52 週、12 個月 */
+export const perMonth = r => Math.round(weekly(r) ? r.amount * 52 / 12 / r.every : r.amount / r.every);
 
-/** 已經到期、還沒記進帳本的固定項目。id 帶年月，所以重跑或兩台裝置同時跑都不會重複。 */
+/** 已經到期、還沒記進帳本的固定項目。id 帶年月（每週的帶到日），所以重跑或兩台裝置同時跑都不會重複。 */
 export function due(recs, es, today) {
   const have = new Set(es.map(e => e.id)), l = [];
   for (const r of recs) for (const date of occurrences(r, r.start, today)) {
-    const id = r.id + '.' + date.slice(0, 4) + date.slice(5, 7);
+    const id = r.id + '.' + date.slice(0, 4) + date.slice(5, 7) + (weekly(r) ? date.slice(8) : '');
     if (!have.has(id)) l.push({id, kind: r.kind, amount: r.amount, date, cat: r.cat, note: r.name, outing: '', place: '', rec: r.id, at: utc(date)});
   }
   return l;
@@ -109,8 +117,14 @@ export function due(recs, es, today) {
 
 /** 停用的恢復：從今天之後的下一次開始，中間停掉的不補 */
 export function resume(r, today) {
-  let k = 0; while (addMonths(r.start, k * r.every) <= today) k++;
-  return {...r, start: addMonths(r.start, k * r.every), nth: r.total ? r.nth + k : r.nth, stop: ''};
+  let k = 0; while (nthDate(r, k) <= today) k++;
+  return {...r, start: nthDate(r, k), nth: r.total ? r.nth + k : r.nth, stop: ''};
+}
+
+/** 改週期或日期：跟「每週」有關的，自動記帳的 id 會不一樣，照新的重算會把過去重複記一遍，所以從下一次才開始用新的 */
+export function revise(old, r, today) {
+  const same = weekly(old) === weekly(r) && old.every === r.every && old.start === r.start;
+  return same || !(weekly(old) || weekly(r)) ? r : {...resume(r, today), stop: r.stop};
 }
 
 /** 分期繳到第幾期 */

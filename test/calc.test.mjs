@@ -211,3 +211,29 @@ test('停用後再恢復：中間停的月份不會補記，之後照原本的�
   const back = C.resume(r, T); eq([back.start, back.stop], ['2026-12-31', '']);
   eq(C.due([back], had, T), []); eq(C.due([back], had, '2027-02-28').map(x => x.date), ['2026-12-31', '2027-01-31', '2027-02-28']);
 });
+
+test('每週、每兩週：日期、換算成一個月、下一次', () => { // 2026-12-23 是星期三
+  const w = rec({unit: 'w', start: '2026-12-02', amount: 1500}), w2 = rec({unit: 'w', every: 2, start: '2026-12-02', amount: 1500});
+  eq(C.due([w], [], '2026-12-23').map(e => [e.id, e.date]), ['02', '09', '16', '23'].map(d => [`${w.id}.202612${d}`, `2026-12-${d}`]));
+  eq(C.due([w2], [], '2026-12-23').map(e => e.date), ['2026-12-02', '2026-12-16']);
+  eq(C.due([w], C.due([w], [], '2026-12-23'), '2026-12-23'), []);
+  eq([C.perMonth(w), C.perMonth(w2)], [6500, 3250]);
+  eq([C.upcoming(w, '2026-12-23'), C.upcoming(w2, '2026-12-23'), C.upcoming({...w, stop: '2026-12-23'}, '2026-12-23'), C.upcoming({...w, start: '2027-02-01'}, '2026-12-23')], ['2026-12-30', '2026-12-30', '', '2027-02-01']);
+  eq([C.active(w, '2026-12-23'), C.active({...w, stop: '2026-12-23'}, '2026-12-23')], [true, false]);
+});
+
+test('每週的收入：這個月照實際次數算，預算照 52÷12 算', () => {
+  const pay = rec({kind: 'in', unit: 'w', start: '2026-12-02', amount: 1500}), s = {entries: C.due([pay], [], '2026-12-23'), recs: [pay], places: [], set: {saving: 0, living: 0, adhoc: null}};
+  eq(C.monthStatus(s, '2026-12-23').income, 7500); eq(C.pool(s, '2026-12-23').income, 6500);
+});
+
+test('改成每週、改回每月、改每週的日期：過去的不會重複記', () => {
+  const t = '2026-12-23', m = rec({start: '2026-10-05'}), had = C.due([m], [], t); eq(had.length, 3);
+  const w = C.revise(m, {...m, unit: 'w'}, t); eq([w.start, C.due([w], had, t)], ['2026-12-28', []]);
+  const {unit, ...back} = w, m2 = C.revise(w, {...back, start: '2026-12-10'}, t); eq([m2.start, C.due([m2], had, t)], ['2027-01-10', []]);
+  const moved = C.revise({...w, start: '2026-12-02'}, {...w, start: '2026-12-01'}, t); eq(moved.start, '2026-12-29');
+  eq(C.revise({...w, stop: t}, {...w, every: 2, stop: t}, t).stop, t);
+  eq(C.revise(m, {...m, start: '2026-10-08'}, t).start, '2026-10-08'); eq(C.revise(w, {...w, amount: 9}, t).start, w.start);
+});
+
+test('一週是星期一到星期日', () => { for (const d of ['2026-12-21', '2026-12-23', '2026-12-27']) eq(C.weekOf(d), ['2026-12-21', '2026-12-27']); eq(C.weekOf('2027-01-01'), ['2026-12-28', '2027-01-03']); });

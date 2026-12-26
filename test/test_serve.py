@@ -90,7 +90,7 @@ class T(unittest.TestCase):
         bad = [("entry", ENTRY | {"amount": a}) for a in (0, -5, 1.5, "380", True, None, 100_000_000)]
         bad += [("entry", ENTRY | {"date": d}) for d in ("2026-02-30", "2026-1-1", "", 20261220, "1999-12-31", "2100-01-01", "2026-12-20T00:00")]
         bad += [("entry", ENTRY | {"kind": "x"}), ("entry", ENTRY | {"note": "字" * 81}), ("entry", ENTRY | {"note": 5}), ("entry", ENTRY | {"cat": "<b>"}), ("entry", ENTRY | {"more": 1}), ("entry", {"kind": "out"}), ("entry", [])]
-        bad += [("rec", REC | {"every": 0}), ("rec", REC | {"every": 13}), ("rec", REC | {"kind": "out"}), ("rec", REC | {"nth": 0}), ("rec", REC | {"total": 5, "nth": 6}), ("rec", REC | {"name": " "}), ("rec", REC | {"stop": "x"})]
+        bad += [("rec", REC | {"unit": "d"}), ("rec", REC | {"every": 0}), ("rec", REC | {"every": 13}), ("rec", REC | {"kind": "out"}), ("rec", REC | {"nth": 0}), ("rec", REC | {"total": 5, "nth": 6}), ("rec", REC | {"name": " "}), ("rec", REC | {"stop": "x"})]
         bad += [("place", PLACE | {"yearly": 361}), ("place", PLACE | {"cost": 0}), ("place", PLACE | {"name": ""}), ("cat", CAT | {"icon": "A B"}), ("cat", CAT | {"hide": 1}), ("set", {"saving": -1, "living": None, "adhoc": None}), ("nope", ENTRY)]
         for t, d in bad:
             with self.subTest(t=t, d=d): self.assertEqual(put("val", op(t, "me" if t == "set" else "v1aaaaaa", d))[0], 400)

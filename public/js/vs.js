@@ -3,8 +3,8 @@ import * as C from './calc.js?v={v}';
 import {S, today, cat} from './data.js?v={v}';
 import {h, icon, money, pick, swap} from './dom.js?v={v}';
 
-const RANGE = [['m', '這個月'], ['q', '近三個月'], ['y', '今年'], ['a', '全部']];
-const span = (r, t) => r === 'm' ? [C.monthOf(t) + '-01', C.monthEnd(C.monthOf(t))] : r === 'q' ? [C.addDays(t, -89), t] : r === 'y' ? [t.slice(0, 4) + '-01-01', t] : ['0000-00-00', t];
+const RANGE = [['w', '這週'], ['m', '這個月'], ['q', '近三個月'], ['y', '今年'], ['a', '全部']];
+const span = (r, t) => r === 'w' ? C.weekOf(t) : r === 'm' ? [C.monthOf(t) + '-01', C.monthEnd(C.monthOf(t))] : r === 'q' ? [C.addDays(t, -89), t] : r === 'y' ? [t.slice(0, 4) + '-01-01', t] : ['0000-00-00', t];
 const pct = (v, max) => (max ? v / max * 100 : 0).toFixed(2) + '%';
 /** 刻度取整齊的數字 */
 function scale(v, parts = 3) { const raw = Math.max(v, 1) / parts, p = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 2.5, 5, 10].map(k => k * p).find(k => k >= raw), n = Math.ceil(v / step) || 1; return {max: step * n, ticks: Array.from({length: n + 1}, (_, i) => step * i)}; }

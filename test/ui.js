@@ -85,6 +85,15 @@ t('訂閱：改價錢只影響之後、停用、恢復、刪掉', async p => {
   await p.click('.split .item'); await p.click('.sheet >> text=先停用'); await sees(p, '.item.off', '停用中'); await sees(p, '.verdict', '每月固定 0 元'); await p.click('.split .item'); await p.click('.sheet >> text=恢復'); await sees(p, '.item', '下次 1/3');
   await p.click('.split .item'); await p.click('.sheet .btn.danger'); await sees(p, '#toast', '以前記的還在'); await saved(p); assert.equal((await data(p)).entry.length, 2);
 });
+t('每週的收入：補記、下次、換算；每月改成每週不會重複記', async p => {
+  await go(p, 'fixed'); await p.click('[data-k=newin]'); await p.fill('.sheet [placeholder*=打工]', '打工'); await p.fill('.sheet [placeholder="0"]', '1500'); await p.fill('.sheet input[type=date]', '2026-12-09'); await p.click('.sheet [data-v=w1]'); await p.click('.sheet .btn.main');
+  await sees(p, '#toast', '3 次'); await sees(p, '.item', '每週，下次 12/30，一個月約 6,500 元'); await sees(p, '.verdict', '每月收入 6,500 元'); await saved(p); assert.equal((await data(p)).entry.length, 3); assert.equal((await data(p)).rec[0].unit, 'w');
+  await p.reload(); await sees(p, '.item', '打工'); await saved(p); assert.equal((await data(p)).entry.length, 3, '重開不會重複記');
+  await p.click('.split .item'); assert.equal(await p.getAttribute('.sheet [data-v=w1]', 'aria-checked'), 'true'); await p.click('.sheet [data-v=m1]'); await p.click('.sheet .btn.main'); await sees(p, '.item', '每月，下次 1/9'); await saved(p); assert.equal((await data(p)).entry.length, 3, '改週期不會重複記');
+});
+t('比一比：可以只看這週', async p => {
+  await sync(p, [E('aaaaaaaa', 'out', 500, '2026-12-21'), E('bbbbbbbb', 'solo', 100, '2026-12-22'), E('cccccccc', 'out', 900, '2026-12-20')]); await p.reload(); await go(p, 'vs'); await p.click('.chips [data-v=w]'); await sees(p, '.verdict', '不揪 500，好爽喔 100');
+});
 t('自動記的刪掉不會又長回來', async p => {
   await sync(p, [{t: 'rec', id: 'rrrrrrrr', d: {kind: 'solo', name: '月租', amount: 399, cat: 'net', every: 1, start: '2026-12-03', nth: 1, total: 0, stop: ''}}]); await p.reload(); await p.click('.item'); await p.click('.sheet .btn.danger'); await saved(p);
   await p.reload(); await sees(p, '.ledger', '這個月還沒有紀錄');

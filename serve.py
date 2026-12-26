@@ -67,15 +67,15 @@ def flag(v):
 one = lambda *a: match("|".join(a))
 maybe = lambda f, empty: lambda v: v if v is empty or type(v) is type(empty) and v == empty else f(v)
 UID, CID = r"[a-z0-9]{8,24}", r"[a-z0-9]{2,24}"
-ref, stamp = match(rf"(?:{UID}(?:\.\d{{6}})?)?"), whole(0, 2 ** 53)
+ref, stamp = match(rf"(?:{UID}(?:\.\d{{6}}(?:\d\d)?)?)?"), whole(0, 2 ** 53)
 SHAPE = {
     "entry": {"kind": one("out", "solo", "in"), "amount": whole(1, MAX), "date": date, "cat": match(rf"(?:{CID})?"), "note": text(0, 80), "outing": ref, "place": ref, "rec": ref, "at": stamp, "skip?": flag},
-    "rec": {"kind": one("solo", "in"), "name": text(1, 30), "amount": whole(1, MAX), "cat": match(rf"(?:{CID})?"), "every": whole(1, 12), "start": date, "nth": whole(1, 999), "total": whole(0, 999), "stop": maybe(date, "")},
+    "rec": {"kind": one("solo", "in"), "name": text(1, 30), "amount": whole(1, MAX), "cat": match(rf"(?:{CID})?"), "every": whole(1, 12), "unit?": one("m", "w"), "start": date, "nth": whole(1, 999), "total": whole(0, 999), "stop": maybe(date, "")},
     "place": {"name": text(1, 30), "cost": whole(1, MAX), "yearly": whole(0, 360), "cat": match(CID), "at": stamp},
     "cat": {"name": text(1, 12), "icon": match(r"[a-z0-9-]{1,24}"), "hide": flag, "at": stamp},
     "set": {"saving": whole(0, MAX), "living": maybe(whole(0, MAX), None), "adhoc": maybe(whole(0, 360), None)},
 }
-IDS = {"entry": rf"{UID}(?:\.\d{{6}})?", "rec": UID, "place": UID, "cat": CID, "set": "me"}
+IDS = {"entry": rf"{UID}(?:\.\d{{6}}(?:\d\d)?)?", "rec": UID, "place": UID, "cat": CID, "set": "me"}
 
 
 def clean(op):
