@@ -75,4 +75,4 @@ node test/ui.js                   # 用瀏覽器走一遍（需要 Playwright，
 
 圖示 [Lucide](https://lucide.dev)（ISC，`licenses/lucide.txt`）。標題字型 Mochiy Pop One（SIL OFL 1.1，`public/fonts/OFL.txt`）。
 
-本專案自己的程式碼還沒有指定授權。
+本專案自己的程式碼是 [MIT](LICENSE)。
