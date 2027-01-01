@@ -158,7 +158,7 @@ class T(unittest.TestCase):
         self.assertEqual(call("POST", "/", "amy", {})[0], 405); self.assertEqual(call("DELETE", "/api/data", "amy")[0], 405); self.assertEqual(call("GET", "/api/zzz", "amy")[0], 404)
 
     def test_only_router(self):
-        old, serve.ALLOW = serve.ALLOW, {"192.168.8.1"}
+        old, serve.ALLOW = serve.ALLOW, {"10.0.0.1"}
         try:
             with self.assertRaises((http.client.HTTPException, OSError)): call("GET", "/healthz")
         finally: serve.ALLOW = old

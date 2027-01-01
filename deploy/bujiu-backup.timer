@@ -1,9 +1,0 @@
-[Unit]
-Description=bujiu.onlte.com 帳本每日備份排程
-
-[Timer]
-OnCalendar=*-*-* 04:53
-Persistent=true
-
-[Install]
-WantedBy=timers.target

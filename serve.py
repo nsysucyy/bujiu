@@ -10,9 +10,9 @@ from pathlib import Path
 
 E = os.environ.get
 ORIGIN = E("BJ_ORIGIN", "https://bujiu.onlte.com")
-SSO_ME = E("SSO_ME_URL", "http://192.168.8.1:8088/api/internal/sso-me")
+SSO_ME = E("SSO_ME_URL", "http://127.0.0.1:8088/api/internal/sso-me")
 DB = E("BJ_DB", "/var/lib/bujiu/bujiu.sqlite")
-ALLOW = set(E("BJ_ALLOW", "192.168.8.1,192.168.8.200,127.0.0.1").split(","))
+ALLOW = set(E("BJ_ALLOW", "127.0.0.1").split(","))
 PUBLIC = Path(__file__).resolve().parent / "public"
 MAX, MAX_OPS, MAX_BODY = 99_999_999, 1000, 2_000_000
 LIMIT = {"entry": 60_000, "rec": 200, "place": 100, "cat": 60, "set": 1}  # 每個人每種最多幾筆
@@ -263,6 +263,6 @@ class H(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     init()
-    at = (E("BJ_BIND", "192.168.8.200"), int(E("BJ_PORT", "8014")))
+    at = (E("BJ_BIND", "127.0.0.1"), int(E("BJ_PORT", "8014")))
     print("listening on %s:%d" % at, flush=True)
     ThreadingHTTPServer(at, H).serve_forever()

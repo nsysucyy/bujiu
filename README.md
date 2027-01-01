@@ -43,7 +43,7 @@ python3 test/dev.py 8014
 | `BJ_BIND`、`BJ_PORT` | 要聽的位址和 port |
 | `BJ_DB` | sqlite 檔案放哪 |
 | `BJ_ORIGIN` | 對外網址，例如 `https://example.com`；寫入時會比對 |
-| `BJ_ALLOW` | 只接受這些 IP 連進來，用逗號隔開（通常是反向代理的位址） |
+| `BJ_ALLOW` | 只接受這些 IP 連進來，用逗號隔開（通常是反向代理的位址），預設只收本機 |
 | `SSO_ME_URL` | 問「這個人是誰」的網址 |
 
 登入不是內建的。伺服器會拿訪客的 `on4g_sso` cookie 去問 `SSO_ME_URL`，對方要回這種 JSON：
@@ -53,8 +53,6 @@ python3 test/dev.py 8014
 ```
 
 要接自己的登入服務，做一個這樣的網址就行；前端的登入連結寫死在程式裡，搜尋 `sso.onlte.com` 換掉。`username` 是認人的依據，**刪掉的帳號名稱不要再給別人用**，不然會接到前一個人的資料。
-
-`deploy.sh` 和 `deploy/` 是 bujiu.onlte.com 自己用的，裡面的主機和位址要換成你的。
 
 ## 測試
 
