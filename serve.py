@@ -16,7 +16,7 @@ ALLOW = set(E("BJ_ALLOW", "127.0.0.1").split(","))
 PUBLIC = Path(__file__).resolve().parent / "public"
 MAX, MAX_OPS, MAX_BODY = 99_999_999, 1000, 2_000_000
 LIMIT = {"entry": 60_000, "rec": 200, "place": 100, "cat": 60, "set": 1}  # 每個人每種最多幾筆
-TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png",
+TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg",
          ".woff2": "font/woff2", ".txt": "text/plain; charset=utf-8", ".webmanifest": "application/manifest+json"}
 CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'; "
        "manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
@@ -178,7 +178,7 @@ def load_static():
     raw["/sw.js"] = raw["/sw.js"].replace(b"= {files}", b"= " + files)
     for k, b in raw.items():  # {v} 換成內容雜湊：Cloudflare 會快取靜態檔，每次改版網址都要變
         if Path(k).suffix in (".html", ".js", ".css", ".webmanifest"): b = b.replace(b"{v}", ver)
-        out[k] = (b, gzip.compress(b, 9, mtime=0) if len(b) > 800 and not k.endswith((".woff2", ".png")) else None)
+        out[k] = (b, gzip.compress(b, 9, mtime=0) if len(b) > 800 and not k.endswith((".woff2", ".png", ".jpg")) else None)
     out["/"] = out["/index.html"]
     return out
 

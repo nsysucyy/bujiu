@@ -154,6 +154,8 @@ class T(unittest.TestCase):
             with self.subTest(u=u):
                 s, b, h = call("GET", u); self.assertEqual(s, 200); self.assertNotIn(b"{v}", b)
                 if "?v=" in u: self.assertIn("immutable", h["Cache-Control"])
+        img = re.search(r'property="og:image" content="https://bujiu\.onlte\.com(/og\.jpg\?v=[^"]+)"', page)[1]  # 貼到 LINE 的預覽圖
+        s, b, h = call("GET", img); self.assertEqual((s, h["Content-Type"], b[:2]), (200, "image/jpeg", b"\xff\xd8"))
         for u in ("/nope", "/../serve.py", "/js/../../serve.py", "/%2e%2e/serve.py"): self.assertEqual(call("GET", u)[0], 404)
         self.assertEqual(call("POST", "/", "amy", {})[0], 405); self.assertEqual(call("DELETE", "/api/data", "amy")[0], 405); self.assertEqual(call("GET", "/api/zzz", "amy")[0], 404)
 
